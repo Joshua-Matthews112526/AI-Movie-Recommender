@@ -83,6 +83,7 @@ def compare():
 
         # Reset previous comparisons.
         session["history"] = []
+        session["shown_movies"] = []
 
     filters = session.get(
         "filters",
@@ -124,9 +125,15 @@ def compare():
         feature_index
     )
 
+    shown_movies = session.get(
+        "shown_movies",
+        []
+    )
+
     pair = select_pair(
         candidates["id"].tolist(),
         history,
+        shown_movies,
         model,
         features,
         feature_index
@@ -138,6 +145,15 @@ def compare():
         )
 
     movie_a_id, movie_b_id = pair
+
+    for movie_id in [
+        movie_a_id,
+        movie_b_id
+    ]:
+        if movie_id not in shown_movies:
+            shown_movies.append(movie_id)
+
+    session["shown_movies"] = shown_movies
 
     movie_a = candidates[
         candidates["id"] == movie_a_id

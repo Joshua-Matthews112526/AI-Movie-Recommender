@@ -146,31 +146,56 @@ import random
 def select_pair(
     movie_ids,
     history,
+    shown_movies,
     model,
-    embeddings,
-    embedding_index
+    features,
+    feature_index
 ):
     """
     Select two movies for the user to compare.
 
-    Before the model has learned anything:
-        Choose an unseen random pair.
+    Before a model exists:
+        Pick a random unseen pair.
 
     After training:
-        Choose two highly ranked movies with similar
-        scores. A close decision gives the model
-        useful information about the user's preferences.
+        Favor movies that:
+        1. Score relatively well.
+        2. Have similar predicted preference scores.
+        3. Are not too similar to each other.
+
+    This gives the user comparisons that are both
+    relevant and informative.
     """
 
-    movie_ids = [
+    shown_movies = {
+        
         int(movie_id)
+        for movie_id in shown_movies
+    }
+
+    unseen_movie_ids = {
+        movie_id
         for movie_id in movie_ids
+        if movie_id not in shown_movies
+    }
+
+    if len(unseen_movie_ids) >= 2:
+        selection_pool = unseen_movie_ids
+    else:
+        selection_pool = movie_ids
+
+    selection_pool = [
+        int(movie_id)
+        for movie_id in selection_pool
     ]
 
-    if len(movie_ids) < 2:
+    if len(selection_pool) < 2:
         return None
 
-    # Keep track of pairs the user has already seen.
+    id_to_index = create_id_to_index(
+        feature_index
+    )
+
     compared_pairs = {
         frozenset(
             [
@@ -181,105 +206,142 @@ def select_pair(
         for item in history
     }
 
-    # If we do not have a trained model yet,
-    # choose a random unseen pair.
+    # ---------------------------------
+    # No trained model yet
+    # ---------------------------------
+
     if model is None:
 
-        available_pairs = []
+        for _ in range(100):
 
-        for i in range(len(movie_ids)):
-            for j in range(i + 1, len(movie_ids)):
+            movie_a, movie_b = random.sample(
+                selection_pool,
+                2
+            )
 
-                pair = frozenset(
-                    [movie_ids[i], movie_ids[j]]
-                )
+            pair = frozenset(
+                [movie_a, movie_b]
+            )
 
-                if pair not in compared_pairs:
-                    available_pairs.append(
-                        (
-                            movie_ids[i],
-                            movie_ids[j]
-                        )
-                    )
+            if pair not in compared_pairs:
+                return movie_a, movie_b
 
-        if not available_pairs:
-            return None
+        return None
 
-        return random.choice(
-            available_pairs
-        )
+    # ---------------------------------
+    # Score candidates
+    # ---------------------------------
 
-    # Score every candidate movie.
     ranked = score_movies(
-        movie_ids,
+        selection_pool,
         model,
-        embeddings,
-        embedding_index
+        features,
+        feature_index
     )
 
-    # Focus on the movies the model currently
-    # thinks are strongest candidates.
-    top_movies = ranked[:25]
+    # Only consider reasonably strong candidates.
+    top_movies = ranked[:40]
 
     best_pair = None
-    smallest_difference = float("inf")
+    best_pair_score = float("-inf")
 
     for i in range(len(top_movies)):
+
         for j in range(i + 1, len(top_movies)):
 
             movie_a = top_movies[i]
             movie_b = top_movies[j]
 
+            movie_a_id = movie_a["id"]
+            movie_b_id = movie_b["id"]
+
             pair = frozenset(
                 [
-                    movie_a["id"],
-                    movie_b["id"]
+                    movie_a_id,
+                    movie_b_id
                 ]
             )
 
             if pair in compared_pairs:
                 continue
 
-            difference = abs(
+            if (
+                movie_a_id not in id_to_index
+                or movie_b_id not in id_to_index
+            ):
+                continue
+
+            # ---------------------------------
+            # 1. Model uncertainty
+            # ---------------------------------
+
+            score_difference = abs(
                 movie_a["score"]
                 - movie_b["score"]
             )
 
-            if difference < smallest_difference:
+            uncertainty = 1 / (
+                1 + score_difference
+            )
 
-                smallest_difference = difference
+            # ---------------------------------
+            # 2. Movie difference
+            # ---------------------------------
+
+            feature_a = features[
+                id_to_index[movie_a_id]
+            ]
+
+            feature_b = features[
+                id_to_index[movie_b_id]
+            ]
+
+            norm_a = np.linalg.norm(
+                feature_a
+            )
+
+            norm_b = np.linalg.norm(
+                feature_b
+            )
+
+            if norm_a == 0 or norm_b == 0:
+                continue
+
+            similarity = np.dot(
+                feature_a,
+                feature_b
+            ) / (
+                norm_a * norm_b
+            )
+
+            diversity = 1 - similarity
+
+            # ---------------------------------
+            # 3. Recommendation quality
+            # ---------------------------------
+
+            average_preference = (
+                movie_a["score"]
+                + movie_b["score"]
+            ) / 2
+
+            # ---------------------------------
+            # Combined pair score
+            # ---------------------------------
+
+            pair_score = (
+                0.50 * uncertainty
+                + 0.30 * diversity
+                + 0.20 * average_preference
+            )
+
+            if pair_score > best_pair_score:
+
+                best_pair_score = pair_score
 
                 best_pair = (
-                    movie_a["id"],
-                    movie_b["id"]
+                    movie_a_id,
+                    movie_b_id
                 )
-
-    # If every top pair has already been compared,
-    # fall back to a random unseen pair.
-    if best_pair is None:
-
-        remaining_pairs = []
-
-        for i in range(len(movie_ids)):
-            for j in range(i + 1, len(movie_ids)):
-
-                pair = frozenset(
-                    [movie_ids[i], movie_ids[j]]
-                )
-
-                if pair not in compared_pairs:
-                    remaining_pairs.append(
-                        (
-                            movie_ids[i],
-                            movie_ids[j]
-                        )
-                    )
-
-        if not remaining_pairs:
-            return None
-
-        return random.choice(
-            remaining_pairs
-        )
 
     return best_pair
