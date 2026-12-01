@@ -60,7 +60,14 @@
             <form
                 method="POST"
                 action="/choose"
+                class="choice-form"
             >
+                <input
+                    type="hidden"
+                    name="decision_time_ms"
+                    class="decision-time"
+                    value="0"
+                >
 
                 <input
                     type="hidden"
@@ -116,6 +123,13 @@
 
                 <input
                     type="hidden"
+                    name="decision_time_ms"
+                    class="decision-time"
+                    value="0"
+                >
+
+                <input
+                    type="hidden"
                     name="winner_id"
                     value="{{ movie_b.id }}"
                 >
@@ -157,6 +171,31 @@
         </p>
 
     {% endif %}
+
+    <script>
+        const comparisonStartTime = performance.now();
+
+        document
+            .querySelectorAll(".choice-form")
+            .forEach(form => {
+
+                form.addEventListener(
+                    "submit",
+                    () => {
+
+                        const decisionTime =
+                            performance.now()
+                            - comparisonStartTime;
+
+                        form.querySelector(
+                            ".decision-time"
+                        ).value = Math.round(
+                            decisionTime
+                        );
+                    }
+                );
+            });
+    </script>
 
 </body>
 

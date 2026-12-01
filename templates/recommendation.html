@@ -20,6 +20,23 @@
         pairwise comparisons.
     </p>
 
+    {% if stop_reason == "confidence_reached" %}
+
+        <p>
+            The model reached
+            {{ "%.1f"|format(confidence * 100) }}%
+            confidence in its top recommendation.
+        </p>
+
+    {% elif stop_reason == "maximum_reached" %}
+
+        <p>
+            The maximum number of comparisons
+            was reached.
+        </p>
+
+    {% endif %}
+
 
     {% for movie in movies %}
 

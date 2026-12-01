@@ -42,10 +42,20 @@ def train_preference_model(
 
     training_data = []
     labels = []
+    sample_weights = []
 
     for comparison in history:
         winner_id = comparison["winner_id"]
         loser_id = comparison["loser_id"]
+
+        decision_time_ms = comparison.get(
+            "decision_time_ms",
+            10000
+        )
+
+        choice_weight = response_time_weight(
+            decision_time_ms
+        )
 
         if (
             winner_id not in id_to_index
@@ -71,11 +81,13 @@ def train_preference_model(
         # Winner > Loser
         training_data.append(difference)
         labels.append(1)
+        sample_weights.append(choice_weight)
 
         # Add the reverse example as well.
         # Loser < Winner
         training_data.append(-difference)
         labels.append(0)
+        sample_weights.append(choice_weight)
 
     if len(training_data) < 2:
         return None
@@ -83,11 +95,13 @@ def train_preference_model(
     X = np.array(training_data)
     y = np.array(labels)
 
+    weights = np.array(sample_weights)
+
     model = LogisticRegression(
         max_iter=1000
     )
 
-    model.fit(X, y)
+    model.fit(X, y, sample_weight=weights)
 
     return model
 
@@ -345,3 +359,125 @@ def select_pair(
                 )
 
     return best_pair
+
+def should_stop_comparing(
+    movie_ids,
+    history,
+    model,
+    features,
+    feature_index,
+    min_comparisons=5,
+    max_comparisons=12,
+    confidence_threshold=0.70
+):
+    """
+    Decide whether the model has enough information
+    to make a recommendation.
+
+    Stop when:
+    - The maximum number of comparisons is reached, OR
+    - At least the minimum number of comparisons have
+      been completed and the model is confident that
+      its #1 movie is preferred over its #2 movie.
+    """
+
+    comparison_count = len(history)
+
+    # Not enough information yet.
+    if comparison_count < min_comparisons:
+        return False, None, "minimum_not_reached"
+
+    # Force a recommendation eventually.
+    if comparison_count >= max_comparisons:
+        return True, None, "maximum_reached"
+
+    if model is None:
+        return False, None, "no_model"
+
+    ranked = score_movies(
+        movie_ids,
+        model,
+        features,
+        feature_index
+    )
+
+    if len(ranked) < 2:
+        return True, None, "not_enough_candidates"
+
+    top_movie_id = ranked[0]["id"]
+    second_movie_id = ranked[1]["id"]
+
+    id_to_index = create_id_to_index(
+        feature_index
+    )
+
+    if (
+        top_movie_id not in id_to_index
+        or second_movie_id not in id_to_index
+    ):
+        return False, None, "missing_features"
+
+    top_features = features[
+        id_to_index[top_movie_id]
+    ]
+
+    second_features = features[
+        id_to_index[second_movie_id]
+    ]
+
+    # Ask the pairwise model:
+    # "How likely is movie #1 to be preferred
+    # over movie #2?"
+    difference = (
+        top_features
+        - second_features
+    ).reshape(1, -1)
+
+    confidence = model.predict_proba(
+        difference
+    )[0][1]
+
+    if confidence >= confidence_threshold:
+        return (
+            True,
+            float(confidence),
+            "confidence_reached"
+        )
+
+    return (
+        False,
+        float(confidence),
+        "keep_comparing"
+    )
+
+def response_time_weight(
+    decision_time_ms
+):
+    """
+    Convert decision time into a training weight.
+
+    Faster decisions are treated as stronger
+    preference signals.
+
+    Extremely fast decisions are not boosted
+    because they may be accidental clicks.
+    """
+
+    seconds = decision_time_ms / 1000
+
+    if seconds < 1:
+        return 1.0
+
+    if seconds <= 4:
+        return 1.5
+
+    if seconds <= 8:
+        return 1.3
+
+    if seconds <= 15:
+        return 1.0
+
+    if seconds <= 30:
+        return 0.8
+
+    return 0.6

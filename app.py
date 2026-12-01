@@ -21,6 +21,13 @@ from preference_model import (
     train_preference_model
 )
 
+from preference_model import (
+    score_movies,
+    select_pair,
+    should_stop_comparing,
+    train_preference_model
+)
+
 
 app = Flask(__name__)
 
@@ -125,6 +132,30 @@ def compare():
         feature_index
     )
 
+    should_stop, confidence, stop_reason = (
+        should_stop_comparing(
+            candidates["id"].tolist(),
+            history,
+            model,
+            features,
+            feature_index
+        )
+    )
+
+    if should_stop:
+
+        session["recommendation_confidence"] = (
+            confidence
+        )
+
+        session["stop_reason"] = (
+            stop_reason
+        )
+
+        return redirect(
+            url_for("recommendation")
+        )
+
     shown_movies = session.get(
         "shown_movies",
         []
@@ -171,14 +202,17 @@ def compare():
     )
 
 
-@app.route(
-    "/choose",
-    methods=["POST"]
-)
+@app.route("/choose",methods=["POST"])
 def choose():
     """
     Record one pairwise preference.
     """
+
+    decision_time_ms = request.form.get(
+        "decision_time_ms",
+        type=int,
+        default=0
+    )
 
     winner_id = int(
         request.form["winner_id"]
@@ -196,7 +230,8 @@ def choose():
     history.append(
         {
             "winner_id": winner_id,
-            "loser_id": loser_id
+            "loser_id": loser_id,
+            "decision_time_ms": decision_time_ms
         }
     )
 
@@ -213,6 +248,14 @@ def recommendation():
     Rank the candidate movies using everything
     the model has learned so far.
     """
+
+    confidence = session.get(
+        "recommendation_confidence"
+    )
+
+    stop_reason = session.get(
+        "stop_reason"
+    )
 
     history = session.get(
         "history",
@@ -284,7 +327,9 @@ def recommendation():
     return render_template(
         "recommendation.html",
         movies=top_results,
-        comparisons=len(history)
+        comparisons=len(history),
+        confidence=confidence,
+        stop_reason=stop_reason
     )
 
 
