@@ -10,6 +10,7 @@ from flask import (
 )
 
 from recommender import (
+    compute_quality,
     filter_movies,
     load_features,
     load_movies
@@ -18,6 +19,7 @@ from recommender import (
 from preference_model import (
     score_movies,
     select_pair,
+    set_quality_prior,
     train_preference_model
 )
 
@@ -39,6 +41,13 @@ features, feature_index = (
     load_features()
 )
 
+
+# Quality prior: every user starts from general movie quality, and
+# their answers personalize on top. Weight 1 tested best (Run 09).
+set_quality_prior(
+    compute_quality(movies),
+    weight=1.0
+)
 
 @app.route("/")
 def home():
@@ -84,6 +93,7 @@ def compare():
         # Reset previous comparisons.
         session["history"] = []
         session["shown_movies"] = []
+        session["seen"] = []
 
     filters = session.get(
         "filters",
@@ -180,12 +190,23 @@ def choose():
     Record one pairwise preference.
     """
 
+    # Both movies on screen; the button pressed says which one won.
+    movie_a_id = int(
+        request.form["movie_a_id"]
+    )
+
+    movie_b_id = int(
+        request.form["movie_b_id"]
+    )
+
     winner_id = int(
         request.form["winner_id"]
     )
 
-    loser_id = int(
-        request.form["loser_id"]
+    loser_id = (
+        movie_b_id
+        if winner_id == movie_a_id
+        else movie_a_id
     )
 
     history = session.get(
@@ -201,6 +222,18 @@ def choose():
     )
 
     session["history"] = history
+    
+    # Remember which of the two movies the user has already seen.
+    seen = session.get(
+        "seen",
+        []
+    )
+
+    for movie_id in request.form.getlist("seen"):
+        if int(movie_id) not in seen:
+            seen.append(int(movie_id))
+
+    session["seen"] = seen
 
     return redirect(
         url_for("compare")
@@ -262,10 +295,52 @@ def recommendation():
         return redirect(
             url_for("home")
         )
+        
+    shown_movies = set(
+        session.get("shown_movies", [])
+    )
+
+    seen = set(
+        session.get("seen", [])
+    )
+
+    picked_ids = {
+        item["winner_id"]
+        for item in history
+    }
+
+    # Section 1: top 5 movies never shown during the comparisons.
+    new_scores = [
+        result for result in scores
+        if result["id"] not in shown_movies
+    ]
+
+    # Section 2: every movie the user picked, ranked by score,
+    # marked seen or unseen.
+    your_picks = []
+
+    for result in scores:
+
+        if result["id"] not in picked_ids:
+            continue
+
+        movie_match = candidates[
+            candidates["id"] == result["id"]
+        ]
+
+        if movie_match.empty:
+            continue
+
+        movie = movie_match.iloc[0].to_dict()
+
+        movie["preference_score"] = result["score"]
+        movie["seen"] = result["id"] in seen
+
+        your_picks.append(movie)
 
     top_results = []
 
-    for result in scores[:5]:
+    for result in new_scores[:5]:
 
         movie_match = candidates[
             candidates["id"] == result["id"]
@@ -284,6 +359,7 @@ def recommendation():
     return render_template(
         "recommendation.html",
         movies=top_results,
+        your_picks=your_picks,
         comparisons=len(history)
     )
 

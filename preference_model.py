@@ -2,6 +2,30 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 
 
+
+# ----------------------------------------------------------------------
+# Quality prior
+# ----------------------------------------------------------------------
+# score = PRIOR_WEIGHT * quality + learned personal adjustment
+#
+# Every user starts from general movie quality (the same for everyone),
+# and the logistic regression learns how this user differs from it.
+# PRIOR_WEIGHT = 0 turns the prior off (the original behavior).
+
+QUALITY = {}
+PRIOR_WEIGHT = 0.0
+
+
+def set_quality_prior(quality_by_id, weight):
+    """
+    Set the quality score per movie and how strongly it counts.
+    """
+
+    global QUALITY, PRIOR_WEIGHT
+
+    QUALITY = quality_by_id
+    PRIOR_WEIGHT = weight
+
 def create_id_to_index(embedding_index):
     """
     Maps each TMDB movie ID to its row
@@ -126,6 +150,7 @@ def score_movies(
             embedding,
             model.coef_[0]
         )
+        score += PRIOR_WEIGHT * QUALITY.get(movie_id, 0.0)
 
         results.append(
             {

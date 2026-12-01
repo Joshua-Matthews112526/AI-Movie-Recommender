@@ -32,7 +32,23 @@
             Comparisons completed:
             {{ comparison_count }}
         </p>
+        
+        <form
+            method="POST"
+            action="/choose"
+        >
 
+        <input
+            type="hidden"
+            name="movie_a_id"
+            value="{{ movie_a.id }}"
+        >
+
+        <input
+            type="hidden"
+            name="movie_b_id"
+            value="{{ movie_b.id }}"
+        >
 
         <div>
 
@@ -57,28 +73,24 @@
                 {{ movie_a.overview }}
             </p>
 
-            <form
-                method="POST"
-                action="/choose"
-            >
-
+            <label>
                 <input
-                    type="hidden"
-                    name="winner_id"
+                    type="checkbox"
+                    name="seen"
                     value="{{ movie_a.id }}"
                 >
+                I've seen this
+            </label>
 
-                <input
-                    type="hidden"
-                    name="loser_id"
-                    value="{{ movie_b.id }}"
-                >
+            <br>
 
-                <button type="submit">
-                    Choose {{ movie_a.title }}
-                </button>
-
-            </form>
+            <button
+                type="submit"
+                name="winner_id"
+                value="{{ movie_a.id }}"
+            >
+                Choose {{ movie_a.title }}
+            </button>
 
         </div>
 
@@ -109,30 +121,29 @@
                 {{ movie_b.overview }}
             </p>
 
-            <form
-                method="POST"
-                action="/choose"
-            >
-
+            <label>
                 <input
-                    type="hidden"
-                    name="winner_id"
+                    type="checkbox"
+                    name="seen"
                     value="{{ movie_b.id }}"
                 >
+                I've seen this
+            </label>
 
-                <input
-                    type="hidden"
-                    name="loser_id"
-                    value="{{ movie_a.id }}"
-                >
+            <br>
 
-                <button type="submit">
-                    Choose {{ movie_b.title }}
-                </button>
-
-            </form>
+            <button
+                type="submit"
+                name="winner_id"
+                value="{{ movie_b.id }}"
+            >
+                Choose {{ movie_b.title }}
+            </button>
 
         </div>
+
+        </form>
+
 
 
         {% if comparison_count >= 3 %}
