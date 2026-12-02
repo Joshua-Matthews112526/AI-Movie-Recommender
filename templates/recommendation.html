@@ -20,6 +20,7 @@
         pairwise comparisons.
     </p>
 
+
     {% if stop_reason == "confidence_reached" %}
 
         <p>
@@ -78,8 +79,54 @@
     {% endfor %}
 
 
+    {% if your_picks %}
+
+        <h1>
+            From Your Picks
+        </h1>
+
+        <p>
+            Movies you chose during the comparisons,
+            ranked by how well they fit your taste.
+        </p>
+
+        {% for movie in your_picks %}
+
+            <div>
+
+                <h2>
+                    {{ movie.title }}
+
+                    {% if movie.seen %}
+
+                        (Seen - worth a rewatch)
+
+                    {% else %}
+
+                        (Not seen yet)
+
+                    {% endif %}
+                </h2>
+
+                <p>
+                    {{ movie.year }}
+                    |
+                    {{ movie.runtime }} minutes
+                    |
+                    {{ movie.genres | join(", ") }}
+                </p>
+
+            </div>
+
+            <hr>
+
+        {% endfor %}
+
+    {% endif %}
+
+
     <p>
-        <a href="/compare">
+        <a href="/continue">
             Keep Comparing
         </a>
     </p>

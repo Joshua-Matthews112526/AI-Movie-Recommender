@@ -232,13 +232,112 @@ def find_similar_movies(
 
     return results
 
-def load_features():
+# ----------------------------------------------------------------------
+# Block weighting
+# ----------------------------------------------------------------------
+#
+# The feature matrix built by prepare_features.py is three blocks glued
+# together, in this order:
+#
+#   [ plot embedding (384) | genre flags (~20) | runtime, year, rating (3) ]
+#
+# Left raw, the blocks are on very different scales, so the genre and
+# numeric blocks dominate the model's similarity math and the plot
+# embedding barely counts. Block weighting fixes that in two steps:
+#
+#   1. Equalize: rescale each block so its total variance is 1. Every
+#      block then starts with the same overall influence.
+#   2. Weight: multiply each block by a tunable knob (BLOCK_WEIGHTS).
+#
+# This runs at load time, so the saved .npy file never changes and new
+# weights can be tried without regenerating anything.
+
+PLOT_DIMS = 384      # all-MiniLM-L6-v2 embedding size
+NUMERIC_DIMS = 3     # runtime, year, vote_average (last 3 columns)
+
+# Starting point: equal influence. evaluate.py is used to tune these.
+BLOCK_WEIGHTS = {
+    "plot": 1.0,
+    "genre": 1.0,
+    "numeric": 1.0,
+}
+
+# Cap extreme values at this many standard deviations, so a few outlier
+# movies can't dominate every user's results (e.g. LOTR's 3-4 SD runtime,
+# or The Dark Knight's 3.8 SD quality score). None = no cap.
+NUMERIC_CLIP = 2.0
+
+def block_slices(num_columns):
     """
-    Load the combined ML feature matrix.
+    Column ranges of each block in the feature matrix.
+    """
+
+    genre_dims = num_columns - PLOT_DIMS - NUMERIC_DIMS
+
+    if genre_dims <= 0:
+        raise ValueError(
+            f"Feature matrix has {num_columns} columns; expected "
+            f"{PLOT_DIMS} plot + genres + {NUMERIC_DIMS} numeric."
+        )
+
+    return {
+        "plot": slice(0, PLOT_DIMS),
+        "genre": slice(PLOT_DIMS, PLOT_DIMS + genre_dims),
+        "numeric": slice(PLOT_DIMS + genre_dims, num_columns),
+    }
+
+
+def apply_block_weights(features, weights=None, equalize=True, clip=NUMERIC_CLIP):
+    """
+    Return a rescaled copy of the feature matrix.
+
+    equalize: divide each block by its total standard deviation, so
+              every block has total variance 1 before weighting.
+    weights:  dict of block name -> multiplier (defaults to BLOCK_WEIGHTS).
+    """
+
+    if weights is None:
+        weights = BLOCK_WEIGHTS
+
+    weighted = features.astype(float).copy()
+
+    for name, cols in block_slices(features.shape[1]).items():
+
+        block = weighted[:, cols]
+        
+        # Cap outliers in runtime / year / rating before rescaling.
+        if name == "numeric" and clip is not None:
+            block = np.clip(block, -clip, clip)
+
+        if equalize:
+            # Total variance = sum of the variances of the block's columns.
+            total_std = np.sqrt(block.var(axis=0).sum())
+
+            if total_std > 0:
+                block = block / total_std
+
+        weighted[:, cols] = block * weights.get(name, 1.0)
+
+    return weighted
+
+
+def load_features(weights=None, equalize=True, clip=NUMERIC_CLIP):
+    """
+    Load the combined ML feature matrix with block weighting applied.
+
+    load_features(equalize=False, weights={"plot": 1, "genre": 1, "numeric": 1})
+    reproduces the original, unweighted features.
     """
 
     features = np.load(
         FEATURE_PATH
+    )
+
+    features = apply_block_weights(
+        features,
+        weights=weights,
+        equalize=equalize,
+        clip=clip
     )
 
     feature_index = pd.read_csv(
@@ -246,3 +345,34 @@ def load_features():
     )
 
     return features, feature_index
+
+def compute_quality(movies, min_votes_quantile=0.5, clip=NUMERIC_CLIP):
+    """
+    General movie quality: a Bayesian-average rating (the "weighted
+    rating" IMDb uses), standardized to mean 0 and std 1.
+
+    Movies with few votes are pulled toward the overall average, so a
+    9.5 from 3 votes doesn't outrank an 8.5 from 10,000 votes.
+
+    Returns {tmdb_id: quality score}.
+    """
+
+    votes = movies["vote_count"].astype(float)
+    rating = movies["vote_average"].astype(float)
+
+    overall_mean = rating.mean()
+    min_votes = votes.quantile(min_votes_quantile)
+
+    weighted = (
+        votes / (votes + min_votes) * rating
+        + min_votes / (votes + min_votes) * overall_mean
+    )
+
+    quality = (weighted - weighted.mean()) / weighted.std()
+
+    # Cap the quality boost so a few top-rated classics can't take
+    # every top-5 spot before the user has answered much.
+    if clip is not None:
+        quality = quality.clip(-clip, clip)
+        
+    return dict(zip(movies["id"].astype(int), quality))

@@ -15,6 +15,10 @@ instance/
 # Generated ML files
 data/movie_embeddings.npy
 data/movie_features.npy
+data/movielens_eval_ratings.csv
 
 # Optional editor files
-.vdcode/
+.vscode/
+
+# External datasets (download separately - see README)
+data/movielens/

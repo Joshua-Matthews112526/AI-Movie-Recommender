@@ -10,6 +10,7 @@ from flask import (
 )
 
 from recommender import (
+    compute_quality,
     filter_movies,
     load_features,
     load_movies
@@ -18,12 +19,7 @@ from recommender import (
 from preference_model import (
     score_movies,
     select_pair,
-    train_preference_model
-)
-
-from preference_model import (
-    score_movies,
-    select_pair,
+    set_quality_prior,
     should_stop_comparing,
     train_preference_model
 )
@@ -31,29 +27,26 @@ from preference_model import (
 
 app = Flask(__name__)
 
-# Needed so Flask can store the user's
-# comparison history in a session.
 app.secret_key = os.environ.get(
     "SECRET_KEY",
     "development-secret-key"
 )
 
 
-# Load movie data once when Flask starts.
 movies = load_movies()
 
-features, feature_index = (
-    load_features()
+features, feature_index = load_features()
+
+
+# General-quality prior added by your partner.
+set_quality_prior(
+    compute_quality(movies),
+    weight=1.0
 )
 
 
 @app.route("/")
 def home():
-    """
-    Starting page where the user enters
-    optional filtering parameters.
-    """
-
     return render_template(
         "index.html"
     )
@@ -62,12 +55,11 @@ def home():
 @app.route("/compare")
 def compare():
     """
-    Show two movies and ask the user
-    which one they would rather watch.
+    Show two movies and ask the user which one
+    they would rather watch.
     """
 
-    # If parameters were passed from the home page,
-    # this is a brand new recommendation session.
+    # New recommendation session.
     if (
         "max_runtime" in request.args
         or "genre" in request.args
@@ -88,31 +80,45 @@ def compare():
             "genre": genre
         }
 
-        # Reset previous comparisons.
         session["history"] = []
         session["shown_movies"] = []
+        session["seen"] = []
+
+        # Prevent state from an old session
+        # carrying into a new one.
+        session.pop(
+            "recommendation_confidence",
+            None
+        )
+
+        session.pop(
+            "stop_reason",
+            None
+        )
+
+        session.pop(
+            "skip_stop_once",
+            None
+        )
 
     filters = session.get(
         "filters",
         {}
     )
 
-    max_runtime = filters.get(
-        "max_runtime"
-    )
-
-    genre = filters.get(
-        "genre",
-        ""
-    )
-
     candidates = filter_movies(
         movies,
-        max_runtime=max_runtime,
-        genre=genre
+        max_runtime=filters.get(
+            "max_runtime"
+        ),
+        genre=filters.get(
+            "genre",
+            ""
+        )
     )
 
     if len(candidates) < 2:
+
         return render_template(
             "compare.html",
             error=(
@@ -132,29 +138,39 @@ def compare():
         feature_index
     )
 
-    should_stop, confidence, stop_reason = (
-        should_stop_comparing(
-            candidates["id"].tolist(),
-            history,
-            model,
-            features,
-            feature_index
-        )
+    # If the user clicked "Keep Comparing",
+    # allow one extra comparison before checking
+    # the stopping rule again.
+    skip_stop_once = session.pop(
+        "skip_stop_once",
+        False
     )
 
-    if should_stop:
+    if not skip_stop_once:
 
-        session["recommendation_confidence"] = (
-            confidence
+        should_stop, confidence, stop_reason = (
+            should_stop_comparing(
+                candidates["id"].tolist(),
+                history,
+                model,
+                features,
+                feature_index
+            )
         )
 
-        session["stop_reason"] = (
-            stop_reason
-        )
+        if should_stop:
 
-        return redirect(
-            url_for("recommendation")
-        )
+            session[
+                "recommendation_confidence"
+            ] = confidence
+
+            session[
+                "stop_reason"
+            ] = stop_reason
+
+            return redirect(
+                url_for("recommendation")
+            )
 
     shown_movies = session.get(
         "shown_movies",
@@ -171,6 +187,7 @@ def compare():
     )
 
     if pair is None:
+
         return redirect(
             url_for("recommendation")
         )
@@ -181,17 +198,24 @@ def compare():
         movie_a_id,
         movie_b_id
     ]:
-        if movie_id not in shown_movies:
-            shown_movies.append(movie_id)
 
-    session["shown_movies"] = shown_movies
+        if movie_id not in shown_movies:
+            shown_movies.append(
+                movie_id
+            )
+
+    session[
+        "shown_movies"
+    ] = shown_movies
 
     movie_a = candidates[
-        candidates["id"] == movie_a_id
+        candidates["id"]
+        == movie_a_id
     ].iloc[0].to_dict()
 
     movie_b = candidates[
-        candidates["id"] == movie_b_id
+        candidates["id"]
+        == movie_b_id
     ].iloc[0].to_dict()
 
     return render_template(
@@ -202,24 +226,39 @@ def compare():
     )
 
 
-@app.route("/choose",methods=["POST"])
+@app.route(
+    "/choose",
+    methods=["POST"]
+)
 def choose():
     """
     Record one pairwise preference.
     """
 
+    # Your response-time feature.
     decision_time_ms = request.form.get(
         "decision_time_ms",
         type=int,
         default=0
     )
 
+    # Partner's single-form comparison design.
+    movie_a_id = int(
+        request.form["movie_a_id"]
+    )
+
+    movie_b_id = int(
+        request.form["movie_b_id"]
+    )
+
     winner_id = int(
         request.form["winner_id"]
     )
 
-    loser_id = int(
-        request.form["loser_id"]
+    loser_id = (
+        movie_b_id
+        if winner_id == movie_a_id
+        else movie_a_id
     )
 
     history = session.get(
@@ -231,11 +270,29 @@ def choose():
         {
             "winner_id": winner_id,
             "loser_id": loser_id,
-            "decision_time_ms": decision_time_ms
+            "decision_time_ms":
+                decision_time_ms
         }
     )
 
     session["history"] = history
+
+    # Partner's seen/unseen tracking.
+    seen = session.get(
+        "seen",
+        []
+    )
+
+    for movie_id in request.form.getlist(
+        "seen"
+    ):
+
+        movie_id = int(movie_id)
+
+        if movie_id not in seen:
+            seen.append(movie_id)
+
+    session["seen"] = seen
 
     return redirect(
         url_for("compare")
@@ -245,8 +302,7 @@ def choose():
 @app.route("/recommendation")
 def recommendation():
     """
-    Rank the candidate movies using everything
-    the model has learned so far.
+    Rank the remaining candidate movies.
     """
 
     confidence = session.get(
@@ -263,6 +319,7 @@ def recommendation():
     )
 
     if not history:
+
         return redirect(
             url_for("home")
         )
@@ -290,6 +347,7 @@ def recommendation():
     )
 
     if model is None:
+
         return redirect(
             url_for("compare")
         )
@@ -302,43 +360,143 @@ def recommendation():
     )
 
     if not scores:
+
         return redirect(
             url_for("home")
         )
 
-    top_results = []
+    shown_movies = set(
+        session.get(
+            "shown_movies",
+            []
+        )
+    )
 
-    for result in scores[:5]:
+    seen = set(
+        session.get(
+            "seen",
+            []
+        )
+    )
+
+    picked_ids = {
+        item["winner_id"]
+        for item in history
+    }
+
+    # Recommendations should preferably be
+    # movies the user has not already seen
+    # during comparison.
+    new_scores = [
+        result
+        for result in scores
+        if result["id"]
+        not in shown_movies
+    ]
+
+    # Movies the user selected during
+    # pairwise comparisons.
+    your_picks = []
+
+    for result in scores:
+
+        if (
+            result["id"]
+            not in picked_ids
+        ):
+            continue
 
         movie_match = candidates[
-            candidates["id"] == result["id"]
+            candidates["id"]
+            == result["id"]
         ]
 
         if movie_match.empty:
             continue
 
-        movie = movie_match.iloc[0].to_dict()
+        movie = (
+            movie_match
+            .iloc[0]
+            .to_dict()
+        )
 
-        movie["preference_score"] = result["score"]
+        movie[
+            "preference_score"
+        ] = result["score"]
 
-        top_results.append(movie)
+        movie["seen"] = (
+            result["id"]
+            in seen
+        )
 
+        your_picks.append(
+            movie
+        )
+
+    top_results = []
+
+    for result in new_scores[:5]:
+
+        movie_match = candidates[
+            candidates["id"]
+            == result["id"]
+        ]
+
+        if movie_match.empty:
+            continue
+
+        movie = (
+            movie_match
+            .iloc[0]
+            .to_dict()
+        )
+
+        movie[
+            "preference_score"
+        ] = result["score"]
+
+        top_results.append(
+            movie
+        )
 
     return render_template(
         "recommendation.html",
         movies=top_results,
+        your_picks=your_picks,
         comparisons=len(history),
         confidence=confidence,
         stop_reason=stop_reason
     )
 
 
-@app.route("/restart")
-def restart():
+@app.route("/continue")
+def continue_comparing():
     """
-    Clear the current recommendation session.
+    Allow the user to continue even after
+    the automatic stopping rule triggers.
     """
 
+    session[
+        "skip_stop_once"
+    ] = True
+
+    session.pop(
+        "recommendation_confidence",
+        None
+    )
+
+    session.pop(
+        "stop_reason",
+        None
+    )
+
+    return redirect(
+        url_for("compare")
+    )
+
+
+@app.route("/restart")
+def restart():
     session.clear()
 
     return redirect(
