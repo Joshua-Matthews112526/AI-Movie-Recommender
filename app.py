@@ -47,8 +47,19 @@ set_quality_prior(
 
 @app.route("/")
 def home():
+    genres = sorted(
+        {
+            genre
+            for genre_list
+            in movies["genres"]
+            for genre
+            in genre_list
+        }
+    )
+
     return render_template(
-        "index.html"
+        "index.html",
+        genres=genres
     )
 
 

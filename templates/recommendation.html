@@ -2,140 +2,253 @@
 <html lang="en">
 
 <head>
+
     <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>
         Your Recommendations
     </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='styles.css') }}"
+    >
+
 </head>
 
 <body>
 
-    <h1>
+<div class="page-shell">
+
+    <header class="site-header">
+
+        <div class="brand">
+            Movie<span>Recommender</span>
+        </div>
+
+        <a
+            href="/restart"
+            class="button button-secondary"
+        >
+            Start Over
+        </a>
+
+    </header>
+
+
+    <h1 class="page-title">
         Your Top Recommendations
     </h1>
 
-    <p>
-        Based on {{ comparisons }}
-        pairwise comparisons.
+    <p class="subtitle">
+        Based on
+        {{ comparisons }}
+        movie comparisons.
     </p>
 
 
     {% if stop_reason == "confidence_reached" %}
 
-        <p>
+        <div class="confidence-box">
+
             The model reached
-            {{ "%.1f"|format(confidence * 100) }}%
+
+            <strong>
+                {{ "%.1f"|format(confidence * 100) }}%
+            </strong>
+
             confidence in its top recommendation.
-        </p>
+
+        </div>
 
     {% elif stop_reason == "maximum_reached" %}
 
-        <p>
-            The maximum number of comparisons
-            was reached.
-        </p>
+        <div class="confidence-box">
+
+            The recommendation was generated
+            after reaching the maximum number
+            of comparisons.
+
+        </div>
 
     {% endif %}
 
 
-    {% for movie in movies %}
+    <div class="recommendation-list">
 
-        <div>
+        {% for movie in movies %}
 
-            <h2>
-                #{{ loop.index }}
-                {{ movie.title }}
-            </h2>
+            <article class="recommendation-card">
 
-            <p>
-                {{ movie.year }}
-                |
-                {{ movie.runtime }} minutes
-                |
-                {{ movie.genres | join(", ") }}
-            </p>
 
-            <p>
-                Rating:
-                {{ movie.vote_average }}
-            </p>
+                <div class="poster-frame">
 
-            <p>
-                Preference Score:
-                {{ "%.3f"|format(
-                    movie.preference_score
-                ) }}
-            </p>
+                    {% if movie.poster_url %}
 
-            <p>
-                {{ movie.overview }}
-            </p>
+                        <img
+                            src="{{ movie.poster_url }}"
+                            alt="{{ movie.title }} poster"
+                        >
 
-        </div>
+                    {% else %}
 
-        <hr>
+                        Poster
 
-    {% endfor %}
+                    {% endif %}
+
+                </div>
+
+
+                <div>
+
+                    <div class="rank">
+                        #{{ loop.index }}
+                    </div>
+
+                    <h2>
+                        {{ movie.title }}
+                    </h2>
+
+                    <p class="movie-meta">
+
+                        {{ movie.year }}
+                        •
+                        {{ movie.runtime }} min
+                        •
+                        {{ movie.genres | join(", ") }}
+
+                    </p>
+
+                    <p class="movie-meta">
+                        ★ {{ movie.vote_average }}
+                    </p>
+
+                    <p>
+                        {{ movie.overview }}
+                    </p>
+
+                    <p class="score">
+                        Model score:
+                        {{
+                            "%.3f"|format(
+                                movie.preference_score
+                            )
+                        }}
+                    </p>
+
+                </div>
+
+            </article>
+
+        {% endfor %}
+
+    </div>
 
 
     {% if your_picks %}
 
-        <h1>
-            From Your Picks
-        </h1>
+        <h2 class="section-title">
+            Movies You Preferred
+        </h2>
 
-        <p>
-            Movies you chose during the comparisons,
-            ranked by how well they fit your taste.
+        <p class="subtitle">
+            Movies you selected during
+            the comparison process.
         </p>
 
-        {% for movie in your_picks %}
 
-            <div>
+        <div class="recommendation-list">
 
-                <h2>
-                    {{ movie.title }}
+            {% for movie in your_picks %}
 
-                    {% if movie.seen %}
+                <article class="recommendation-card">
 
-                        (Seen - worth a rewatch)
 
-                    {% else %}
+                    <div class="poster-frame">
 
-                        (Not seen yet)
+                        {% if movie.poster_url %}
 
-                    {% endif %}
-                </h2>
+                            <img
+                                src="{{ movie.poster_url }}"
+                                alt="{{ movie.title }} poster"
+                            >
 
-                <p>
-                    {{ movie.year }}
-                    |
-                    {{ movie.runtime }} minutes
-                    |
-                    {{ movie.genres | join(", ") }}
-                </p>
+                        {% else %}
 
-            </div>
+                            Poster
 
-            <hr>
+                        {% endif %}
 
-        {% endfor %}
+                    </div>
+
+
+                    <div>
+
+                        <h2>
+                            {{ movie.title }}
+                        </h2>
+
+
+                        {% if movie.seen %}
+
+                            <span class="status-badge">
+                                Seen — worth a rewatch
+                            </span>
+
+                        {% else %}
+
+                            <span class="status-badge">
+                                Haven't seen
+                            </span>
+
+                        {% endif %}
+
+
+                        <p class="movie-meta">
+
+                            {{ movie.year }}
+                            •
+                            {{ movie.runtime }} min
+                            •
+                            {{ movie.genres | join(", ") }}
+
+                        </p>
+
+                    </div>
+
+                </article>
+
+            {% endfor %}
+
+        </div>
 
     {% endif %}
 
 
-    <p>
-        <a href="/continue">
+    <div class="action-row">
+
+        <a
+            href="/continue"
+            class="button button-primary"
+        >
             Keep Comparing
         </a>
-    </p>
 
-    <p>
-        <a href="/restart">
+        <a
+            href="/restart"
+            class="button button-secondary"
+        >
             Start Over
         </a>
-    </p>
+
+    </div>
+
+</div>
 
 </body>
 

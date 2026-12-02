@@ -4,57 +4,121 @@
 <head>
     <meta charset="UTF-8">
 
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
     <title>
         Movie Recommender
     </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='styles.css') }}"
+    >
 </head>
 
 <body>
 
-    <h1>Movie Recommender</h1>
+<div class="page-shell">
 
-    <p>
-        Enter any preferences you already know.
-        Everything is optional.
-    </p>
+    <header class="site-header">
 
-    <form
-        method="GET"
-        action="/compare"
-    >
+        <div class="brand">
+            Movie<span>Recommender</span>
+        </div>
 
-        <p>
-            <label for="max_runtime">
-                Maximum Runtime:
-            </label>
+    </header>
 
-            <input
-                type="number"
-                id="max_runtime"
-                name="max_runtime"
-                placeholder="Minutes"
-                min="1"
-            >
-        </p>
+
+    <main class="hero">
+
+        <h1>
+            Stop searching.
+            Start watching.
+        </h1>
 
         <p>
-            <label for="genre">
-                Preferred Genre:
-            </label>
-
-            <input
-                type="text"
-                id="genre"
-                name="genre"
-                placeholder="Sci-Fi"
-            >
+            Give us as much or as little information
+            as you want. We'll learn what sounds good
+            through a few quick movie comparisons.
         </p>
 
-        <button type="submit">
-            Start Finding a Movie
-        </button>
 
-    </form>
+        <form
+            method="GET"
+            action="/compare"
+            class="panel filter-panel"
+        >
+
+            <div class="form-grid">
+
+                <div class="form-group">
+
+                    <label for="max_runtime">
+                        Maximum Runtime
+                    </label>
+
+                    <input
+                        type="number"
+                        id="max_runtime"
+                        name="max_runtime"
+                        placeholder="Example: 120"
+                        min="1"
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="genre">
+                        Preferred Genre
+                    </label>
+
+                    <select
+                        id="genre"
+                        name="genre"
+                    >
+
+                        <option value="">
+                            Any genre
+                        </option>
+
+                        {% for genre in genres %}
+
+                            <option
+                                value="{{ genre }}"
+                            >
+                                {{ genre }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+            </div>
+
+
+            <button
+                type="submit"
+                class="
+                    button
+                    button-primary
+                    button-large
+                "
+            >
+                Start Finding a Movie
+            </button>
+
+        </form>
+
+    </main>
+
+</div>
 
 </body>
 

@@ -1,0 +1,1056 @@
+:root {
+    --bg: #0d0f14;
+    --surface: #171a21;
+    --surface-light: #20242d;
+    --border: #303541;
+
+    --text: #f4f4f5;
+    --muted: #a7acb8;
+
+    --accent: #e63946;
+    --accent-hover: #ff4d5a;
+
+    --secondary: #2d3340;
+    --secondary-hover: #3a4150;
+
+    --radius: 14px;
+}
+
+
+* {
+    box-sizing: border-box;
+}
+
+
+body {
+    margin: 0;
+
+    font-family:
+        Inter,
+        system-ui,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+
+    background:
+        radial-gradient(
+            circle at top,
+            #1b1f29 0,
+            var(--bg) 45%
+        );
+
+    color: var(--text);
+
+    min-height: 100vh;
+}
+
+
+a {
+    color: inherit;
+}
+
+
+/* ----------------------------------
+   Main layout
+---------------------------------- */
+
+.page-shell {
+    width: min(1400px, 94%);
+
+    margin: 0 auto;
+
+    padding:
+        36px 0
+        60px;
+}
+
+
+.site-header {
+    display: flex;
+
+    justify-content:
+        space-between;
+
+    align-items: center;
+
+    margin-bottom: 38px;
+}
+
+
+.brand {
+    font-size: 1.5rem;
+
+    font-weight: 750;
+
+    letter-spacing:
+        -0.03em;
+}
+
+
+.brand span {
+    color: var(--accent);
+}
+
+
+/* ----------------------------------
+   Landing page
+---------------------------------- */
+
+.hero {
+    max-width: 720px;
+
+    margin:
+        50px auto;
+
+    text-align: center;
+}
+
+
+.hero h1,
+.page-title {
+    font-size:
+        clamp(
+            2rem,
+            5vw,
+            3.4rem
+        );
+
+    margin-bottom:
+        12px;
+
+    line-height: 1.05;
+
+    letter-spacing:
+        -0.04em;
+}
+
+
+.hero p,
+.subtitle {
+    color: var(--muted);
+
+    font-size: 1.05rem;
+
+    line-height: 1.6;
+}
+
+
+/* ----------------------------------
+   Panels
+---------------------------------- */
+
+.panel {
+    background:
+        rgba(
+            23,
+            26,
+            33,
+            0.94
+        );
+
+    border:
+        1px solid
+        var(--border);
+
+    border-radius:
+        var(--radius);
+
+    padding: 28px;
+
+    box-shadow:
+        0 20px 50px
+        rgba(0, 0, 0, 0.25);
+}
+
+
+.filter-panel {
+    max-width: 720px;
+
+    margin:
+        32px auto;
+
+    text-align: left;
+}
+
+
+/* ----------------------------------
+   Forms
+---------------------------------- */
+
+.form-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(0, 1fr)
+        );
+
+    gap: 22px;
+}
+
+
+.form-group {
+    display: flex;
+
+    flex-direction:
+        column;
+
+    gap: 8px;
+}
+
+
+.form-group label {
+    font-size: 0.9rem;
+
+    font-weight: 650;
+}
+
+
+input,
+select {
+    width: 100%;
+
+    background:
+        var(--surface-light);
+
+    color:
+        var(--text);
+
+    border:
+        1px solid
+        var(--border);
+
+    border-radius:
+        9px;
+
+    padding:
+        12px 14px;
+
+    font-size: 1rem;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s,
+        box-shadow 0.2s;
+}
+
+
+input:focus,
+select:focus {
+    border-color:
+        var(--accent);
+
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            230,
+            57,
+            70,
+            0.15
+        );
+}
+
+
+/* ----------------------------------
+   Buttons
+---------------------------------- */
+
+.button {
+    display:
+        inline-flex;
+
+    justify-content:
+        center;
+
+    align-items:
+        center;
+
+    border: none;
+
+    border-radius:
+        9px;
+
+    padding:
+        12px 20px;
+
+    font-size:
+        0.95rem;
+
+    font-weight: 700;
+
+    text-decoration:
+        none;
+
+    cursor: pointer;
+
+    transition:
+        transform 0.15s,
+        background 0.15s;
+}
+
+
+.button:hover {
+    transform:
+        translateY(-1px);
+}
+
+
+.button-primary {
+    background:
+        var(--accent);
+
+    color: white;
+}
+
+
+.button-primary:hover {
+    background:
+        var(--accent-hover);
+}
+
+
+.button-secondary {
+    background:
+        var(--secondary);
+
+    color:
+        var(--text);
+}
+
+
+.button-secondary:hover {
+    background:
+        var(--secondary-hover);
+}
+
+
+.button-large {
+    width: 100%;
+
+    padding:
+        14px 20px;
+
+    margin-top:
+        24px;
+}
+
+
+/* ----------------------------------
+   Comparison header
+---------------------------------- */
+
+.comparison-header {
+    text-align: center;
+
+    margin-bottom:
+        28px;
+}
+
+
+.comparison-count {
+    color:
+        var(--muted);
+}
+
+
+/* ----------------------------------
+   Comparison layout
+---------------------------------- */
+
+.movie-grid {
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1fr)
+        auto
+        minmax(0, 1fr);
+
+    gap: 24px;
+
+    align-items: stretch;
+}
+
+
+.vs {
+    display: flex;
+
+    align-items: center;
+
+    justify-content:
+        center;
+
+    font-size:
+        1.1rem;
+
+    font-weight: 800;
+
+    color:
+        var(--muted);
+}
+
+
+/* ----------------------------------
+   Movie cards
+---------------------------------- */
+
+.movie-card {
+    background:
+        var(--surface);
+
+    border:
+        1px solid
+        var(--border);
+
+    border-radius:
+        var(--radius);
+
+    overflow: hidden;
+
+    box-shadow:
+        0 16px 40px
+        rgba(
+            0,
+            0,
+            0,
+            0.22
+        );
+}
+
+
+/* ----------------------------------
+   Comparison-specific cards
+---------------------------------- */
+
+.comparison-card {
+    padding: 0;
+
+    display: flex;
+
+    flex-direction:
+        column;
+
+    /*
+     * Both comparison windows stay
+     * exactly the same height.
+     */
+    height: 560px;
+}
+
+
+.comparison-card-body {
+    display: grid;
+
+    grid-template-columns:
+        170px
+        minmax(0, 1fr);
+
+    gap: 22px;
+
+    padding: 22px;
+
+    align-items:
+        start;
+
+    flex: 1;
+
+    min-height: 0;
+}
+
+
+.comparison-poster {
+    width: 170px;
+
+    max-height: none;
+
+    aspect-ratio:
+        2 / 3;
+
+    border-radius:
+        10px;
+
+    overflow: hidden;
+
+    background:
+        var(--surface-light);
+
+    display: flex;
+
+    align-items:
+        center;
+
+    justify-content:
+        center;
+
+    color:
+        #727988;
+
+    font-size:
+        0.9rem;
+}
+
+
+.comparison-poster img {
+    width: 100%;
+
+    height: 100%;
+
+    object-fit: contain;
+
+    display: block;
+}
+
+
+.comparison-info {
+    min-width: 0;
+
+    display: flex;
+
+    flex-direction:
+        column;
+
+    height: 100%;
+
+    min-height: 0;
+}
+
+
+.movie-title {
+    margin:
+        0 0 8px;
+
+    font-size:
+        1.5rem;
+}
+
+
+.movie-meta {
+    color:
+        var(--muted);
+
+    font-size:
+        0.9rem;
+
+    margin-bottom:
+        8px;
+}
+
+
+/* ----------------------------------
+   Plot text
+---------------------------------- */
+
+.plot-section {
+    min-height: 0;
+}
+
+
+.movie-overview {
+    line-height: 1.55;
+
+    color:
+        #d1d4db;
+}
+
+
+.movie-overview-clamped {
+    color:
+        #d1d4db;
+
+    line-height:
+        1.55;
+
+    /*
+     * Roughly seven lines.
+     */
+    max-height:
+        10.85em;
+
+    overflow:
+        hidden;
+
+    margin:
+        10px 0 6px;
+}
+
+
+.full-overview {
+    display: none;
+}
+
+
+.read-more {
+    align-self:
+        flex-start;
+
+    background:
+        none;
+
+    border: none;
+
+    color:
+        var(--accent);
+
+    padding: 0;
+
+    margin: 0;
+
+    font: inherit;
+
+    font-weight: 700;
+
+    cursor: pointer;
+}
+
+
+.read-more:hover {
+    text-decoration:
+        underline;
+}
+
+
+/*
+ * Important:
+ * browser "hidden" must override
+ * the button styling.
+ */
+
+.read-more[hidden] {
+    display: none;
+}
+
+
+/* ----------------------------------
+   Comparison controls
+---------------------------------- */
+
+.comparison-card-actions {
+    padding:
+        0 22px
+        22px;
+
+    margin-top:
+        auto;
+}
+
+
+.comparison-card-actions
+.seen-control {
+    margin:
+        0 0 12px;
+}
+
+
+.seen-control {
+    display: flex;
+
+    align-items:
+        center;
+
+    gap: 8px;
+
+    color:
+        var(--muted);
+}
+
+
+.seen-control input {
+    width: auto;
+}
+
+
+/* ----------------------------------
+   General poster frame
+---------------------------------- */
+
+.poster-frame {
+    background:
+        linear-gradient(
+            135deg,
+            #252a35,
+            #14171d
+        );
+
+    color:
+        #727988;
+}
+
+
+.poster-frame img {
+    display: block;
+}
+
+
+/* ----------------------------------
+   Actions
+---------------------------------- */
+
+.action-row {
+    display: flex;
+
+    gap: 12px;
+
+    justify-content:
+        center;
+
+    flex-wrap: wrap;
+
+    margin-top:
+        30px;
+}
+
+
+/* ----------------------------------
+   Recommendation page
+---------------------------------- */
+
+.recommendation-list {
+    display: grid;
+
+    gap: 18px;
+
+    margin-top:
+        28px;
+}
+
+
+.recommendation-card {
+    display: grid;
+
+    grid-template-columns:
+        120px
+        1fr;
+
+    gap: 22px;
+
+    background:
+        var(--surface);
+
+    border:
+        1px solid
+        var(--border);
+
+    border-radius:
+        var(--radius);
+
+    padding: 18px;
+}
+
+
+.recommendation-card
+.poster-frame {
+    width: 120px;
+
+    aspect-ratio:
+        2 / 3;
+
+    border-radius:
+        8px;
+
+    overflow: hidden;
+}
+
+
+.recommendation-card
+.poster-frame img {
+    width: 100%;
+
+    height: 100%;
+
+    object-fit: contain;
+}
+
+
+.rank {
+    color:
+        var(--accent);
+
+    font-weight: 800;
+}
+
+
+.score {
+    color:
+        var(--muted);
+
+    font-size:
+        0.85rem;
+}
+
+
+.section-title {
+    margin-top:
+        50px;
+
+    margin-bottom:
+        8px;
+}
+
+
+.status-badge {
+    display:
+        inline-block;
+
+    background:
+        var(--surface-light);
+
+    color:
+        var(--muted);
+
+    padding:
+        5px 9px;
+
+    border-radius:
+        999px;
+
+    font-size:
+        0.78rem;
+}
+
+
+/* ----------------------------------
+   Confidence message
+---------------------------------- */
+
+.confidence-box {
+    background:
+        rgba(
+            230,
+            57,
+            70,
+            0.08
+        );
+
+    border:
+        1px solid
+        rgba(
+            230,
+            57,
+            70,
+            0.25
+        );
+
+    border-radius:
+        10px;
+
+    padding:
+        14px 18px;
+
+    margin:
+        20px 0;
+
+    color:
+        #f2c9cc;
+}
+
+
+/* ----------------------------------
+   Error message
+---------------------------------- */
+
+.error-box {
+    max-width:
+        600px;
+
+    margin:
+        80px auto;
+
+    text-align:
+        center;
+}
+
+
+/* ----------------------------------
+   Plot dialog
+---------------------------------- */
+
+#plot-dialog {
+    width:
+        min(
+            600px,
+            90%
+        );
+
+    background:
+        var(--surface);
+
+    color:
+        var(--text);
+
+    border:
+        1px solid
+        var(--border);
+
+    border-radius:
+        var(--radius);
+
+    padding: 0;
+
+    box-shadow:
+        0 30px 80px
+        rgba(
+            0,
+            0,
+            0,
+            0.55
+        );
+}
+
+
+#plot-dialog::backdrop {
+    background:
+        rgba(
+            0,
+            0,
+            0,
+            0.72
+        );
+
+    backdrop-filter:
+        blur(3px);
+}
+
+
+.plot-dialog-content {
+    position:
+        relative;
+
+    padding:
+        28px;
+}
+
+
+.plot-dialog-content h2 {
+    margin-top: 0;
+
+    padding-right:
+        40px;
+}
+
+
+.plot-dialog-content p {
+    line-height:
+        1.65;
+
+    color:
+        #d1d4db;
+}
+
+
+.dialog-close {
+    position:
+        absolute;
+
+    top:
+        14px;
+
+    right:
+        16px;
+
+    background:
+        none;
+
+    border:
+        none;
+
+    color:
+        var(--muted);
+
+    font-size:
+        1.8rem;
+
+    cursor:
+        pointer;
+}
+
+
+.dialog-close:hover {
+    color:
+        var(--text);
+}
+
+
+/* ----------------------------------
+   TMDB credit
+---------------------------------- */
+
+.tmdb-credit {
+    margin-top:
+        50px;
+
+    text-align:
+        center;
+
+    color:
+        var(--muted);
+
+    font-size:
+        0.75rem;
+}
+
+
+/* ----------------------------------
+   Responsive layout
+---------------------------------- */
+
+@media (
+    max-width: 1000px
+) {
+
+    .comparison-card {
+        height: auto;
+        min-height: 560px;
+    }
+
+    .comparison-card-body {
+        grid-template-columns:
+            1fr;
+    }
+
+    .comparison-poster {
+        width:
+            min(
+                220px,
+                100%
+            );
+
+        margin:
+            0 auto;
+    }
+
+}
+
+
+@media (
+    max-width: 760px
+) {
+
+    .form-grid {
+        grid-template-columns:
+            1fr;
+    }
+
+    .movie-grid {
+        grid-template-columns:
+            1fr;
+    }
+
+    .vs {
+        padding:
+            4px;
+    }
+
+    .recommendation-card {
+        grid-template-columns:
+            90px
+            1fr;
+    }
+
+    .recommendation-card
+    .poster-frame {
+        width: 90px;
+    }
+
+}

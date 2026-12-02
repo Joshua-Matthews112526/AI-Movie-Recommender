@@ -2,36 +2,82 @@
 <html lang="en">
 
 <head>
+
     <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>
         Choose a Movie
     </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='styles.css') }}"
+    >
+
 </head>
 
 <body>
 
-    <h1>
-        Which would you rather watch?
-    </h1>
+<div class="page-shell">
+
+    <header class="site-header">
+
+        <div class="brand">
+            Movie<span>Recommender</span>
+        </div>
+
+        <a
+            href="/restart"
+            class="button button-secondary"
+        >
+            Start Over
+        </a>
+
+    </header>
 
 
     {% if error %}
 
-        <p>
-            {{ error }}
-        </p>
+        <div class="panel error-box">
 
-        <a href="/">
-            Change Filters
-        </a>
+            <h1>
+                No Matches
+            </h1>
+
+            <p class="subtitle">
+                {{ error }}
+            </p>
+
+            <a
+                href="/"
+                class="button button-primary"
+            >
+                Change Filters
+            </a>
+
+        </div>
+
 
     {% else %}
 
-        <p>
-            Comparisons completed:
-            {{ comparison_count }}
-        </p>
+        <div class="comparison-header">
+
+            <h1 class="page-title">
+                Which would you rather watch?
+            </h1>
+
+            <p class="comparison-count">
+                {{ comparison_count }}
+                comparisons completed
+            </p>
+
+        </div>
+
 
         <form
             method="POST"
@@ -59,101 +105,233 @@
             >
 
 
-            <div>
+            <div class="movie-grid">
 
-                <h2>
-                    {{ movie_a.title }}
-                </h2>
+                <!-- Movie A -->
 
-                <p>
-                    {{ movie_a.year }}
-                    |
-                    {{ movie_a.runtime }} minutes
-                    |
-                    {{ movie_a.genres | join(", ") }}
-                </p>
+                <article class="movie-card comparison-card">
 
-                <p>
-                    Rating:
-                    {{ movie_a.vote_average }}
-                </p>
+                    <div class="comparison-card-body">
 
-                <p>
-                    {{ movie_a.overview }}
-                </p>
+                        <div class="poster-frame comparison-poster">
 
-                <label>
+                            {% if movie_a.poster_url %}
 
-                    <input
-                        type="checkbox"
-                        name="seen"
-                        value="{{ movie_a.id }}"
-                    >
+                                <img
+                                    src="{{ movie_a.poster_url }}"
+                                    alt="{{ movie_a.title }} poster"
+                                    loading="lazy"
+                                >
 
-                    I've seen this
+                            {% else %}
 
-                </label>
+                                Poster unavailable
 
-                <br>
+                            {% endif %}
 
-                <button
-                    type="submit"
-                    name="winner_id"
-                    value="{{ movie_a.id }}"
-                >
-                    Choose {{ movie_a.title }}
-                </button>
-
-            </div>
+                        </div>
 
 
-            <hr>
+                        <div class="comparison-info">
+
+                            <h2 class="movie-title">
+                                {{ movie_a.title }}
+                            </h2>
+
+                            <div class="movie-meta">
+
+                                {{ movie_a.year }}
+                                •
+                                {{ movie_a.runtime }} min
+
+                            </div>
+
+                            <div class="movie-meta">
+                                {{ movie_a.genres | join(", ") }}
+                            </div>
+
+                            <div class="movie-meta">
+                                ★ {{ movie_a.vote_average }}
+                            </div>
 
 
-            <div>
+                            <div class="plot-section">
 
-                <h2>
-                    {{ movie_b.title }}
-                </h2>
+                                <p class="movie-overview-clamped">
+                                    {{ movie_a.overview }}
+                                </p>
 
-                <p>
-                    {{ movie_b.year }}
-                    |
-                    {{ movie_b.runtime }} minutes
-                    |
-                    {{ movie_b.genres | join(", ") }}
-                </p>
+                                <div
+                                    class="full-overview"
+                                    hidden
+                                >
+                                    {{ movie_a.overview }}
+                                </div>
 
-                <p>
-                    Rating:
-                    {{ movie_b.vote_average }}
-                </p>
+                                <button
+                                    type="button"
+                                    class="read-more"
+                                    data-title="{{ movie_a.title }}"
+                                    hidden
+                                >
+                                    Read more
+                                </button>
 
-                <p>
-                    {{ movie_b.overview }}
-                </p>
+                            </div>
 
-                <label>
+                        </div>
 
-                    <input
-                        type="checkbox"
-                        name="seen"
-                        value="{{ movie_b.id }}"
-                    >
+                    </div>
 
-                    I've seen this
 
-                </label>
+                    <div class="comparison-card-actions">
 
-                <br>
+                        <label class="seen-control">
 
-                <button
-                    type="submit"
-                    name="winner_id"
-                    value="{{ movie_b.id }}"
-                >
-                    Choose {{ movie_b.title }}
-                </button>
+                            <input
+                                type="checkbox"
+                                name="seen"
+                                value="{{ movie_a.id }}"
+                            >
+
+                            I've seen this movie
+
+                        </label>
+
+
+                        <button
+                            type="submit"
+                            name="winner_id"
+                            value="{{ movie_a.id }}"
+                            class="
+                                button
+                                button-primary
+                                button-large
+                            "
+                        >
+                            Choose {{ movie_a.title }}
+                        </button>
+
+                    </div>
+
+                </article>
+
+
+
+                <div class="vs">
+                    VS
+                </div>
+
+
+
+                <!-- Movie B -->
+
+                <article class="movie-card comparison-card">
+
+                    <div class="comparison-card-body">
+
+                        <div class="poster-frame comparison-poster">
+
+                            {% if movie_b.poster_url %}
+
+                                <img
+                                    src="{{ movie_b.poster_url }}"
+                                    alt="{{ movie_b.title }} poster"
+                                    loading="lazy"
+                                >
+
+                            {% else %}
+
+                                Poster unavailable
+
+                            {% endif %}
+
+                        </div>
+
+
+                        <div class="comparison-info">
+
+                            <h2 class="movie-title">
+                                {{ movie_b.title }}
+                            </h2>
+
+                            <div class="movie-meta">
+
+                                {{ movie_b.year }}
+                                •
+                                {{ movie_b.runtime }} min
+
+                            </div>
+
+                            <div class="movie-meta">
+                                {{ movie_b.genres | join(", ") }}
+                            </div>
+
+                            <div class="movie-meta">
+                                ★ {{ movie_b.vote_average }}
+                            </div>
+
+
+                            <div class="plot-section">
+
+                                <p class="movie-overview-clamped">
+                                    {{ movie_b.overview }}
+                                </p>
+
+                                <div
+                                    class="full-overview"
+                                    hidden
+                                >
+                                    {{ movie_b.overview }}
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="read-more"
+                                    data-title="{{ movie_b.title }}"
+                                    hidden
+                                >
+                                    Read more
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="comparison-card-actions">
+
+                        <label class="seen-control">
+
+                            <input
+                                type="checkbox"
+                                name="seen"
+                                value="{{ movie_b.id }}"
+                            >
+
+                            I've seen this movie
+
+                        </label>
+
+
+                        <button
+                            type="submit"
+                            name="winner_id"
+                            value="{{ movie_b.id }}"
+                            class="
+                                button
+                                button-primary
+                                button-large
+                            "
+                        >
+                            Choose {{ movie_b.title }}
+                        </button>
+
+                    </div>
+
+                </article>
 
             </div>
 
@@ -162,60 +340,212 @@
 
         {% if comparison_count >= 3 %}
 
-            <hr>
+            <div class="action-row">
 
-            <p>
-                Think we've learned enough?
-            </p>
+                <a
+                    href="/recommendation"
+                    class="button button-secondary"
+                >
+                    Show Recommendations Now
+                </a>
 
-            <a href="/recommendation">
-                Get My Recommendation
-            </a>
+            </div>
 
         {% endif %}
 
 
-        <p>
-            <a href="/restart">
-                Start Over
-            </a>
-        </p>
-
     {% endif %}
 
+</div>
 
-    <script>
 
-        const comparisonForm =
-            document.getElementById(
-                "choice-form"
-            );
+<!-- Full plot popup -->
 
-        if (comparisonForm) {
+<dialog id="plot-dialog">
 
-            const comparisonStartTime =
-                performance.now();
+    <div class="plot-dialog-content">
 
-            comparisonForm.addEventListener(
-                "submit",
-                () => {
+        <button
+            type="button"
+            id="close-dialog"
+            class="dialog-close"
+        >
+            ×
+        </button>
 
-                    const decisionTime =
-                        performance.now()
-                        - comparisonStartTime;
+        <h2 id="dialog-title"></h2>
 
-                    document.getElementById(
-                        "decision_time_ms"
-                    ).value = Math.round(
+        <p id="dialog-overview"></p>
+
+    </div>
+
+</dialog>
+
+
+<script>
+
+    /*
+     * ------------------------------------------------
+     * Comparison response timer
+     * ------------------------------------------------
+     */
+
+    const comparisonForm =
+        document.getElementById(
+            "choice-form"
+        );
+
+    if (comparisonForm) {
+
+        const comparisonStartTime =
+            performance.now();
+
+        comparisonForm.addEventListener(
+            "submit",
+            () => {
+
+                const decisionTime =
+                    performance.now()
+                    - comparisonStartTime;
+
+                document.getElementById(
+                    "decision_time_ms"
+                ).value =
+                    Math.round(
                         decisionTime
                     );
+
+            }
+        );
+
+    }
+
+
+    /*
+     * ------------------------------------------------
+     * Plot Read More system
+     * ------------------------------------------------
+     */
+
+    const plotDialog =
+        document.getElementById(
+            "plot-dialog"
+        );
+
+    const dialogTitle =
+        document.getElementById(
+            "dialog-title"
+        );
+
+    const dialogOverview =
+        document.getElementById(
+            "dialog-overview"
+        );
+
+
+    document
+        .querySelectorAll(".plot-section")
+        .forEach(plotSection => {
+
+            const overview =
+                plotSection.querySelector(
+                    ".movie-overview-clamped"
+                );
+
+            const fullOverview =
+                plotSection.querySelector(
+                    ".full-overview"
+                );
+
+            const readMoreButton =
+                plotSection.querySelector(
+                    ".read-more"
+                );
+
+
+            /*
+             * Show Read More only when the
+             * description is actually clipped.
+             */
+
+            if (
+                overview.scrollHeight
+                > overview.clientHeight + 1
+            ) {
+
+                readMoreButton.hidden =
+                    false;
+
+            }
+
+
+            readMoreButton.addEventListener(
+                "click",
+                () => {
+
+                    dialogTitle.textContent =
+                        readMoreButton.dataset.title;
+
+                    dialogOverview.textContent =
+                        fullOverview.textContent.trim();
+
+                    plotDialog.showModal();
 
                 }
             );
 
-        }
+        });
 
-    </script>
+
+    /*
+     * Close popup using X button.
+     */
+
+    const closeDialogButton =
+        document.getElementById(
+            "close-dialog"
+        );
+
+    if (closeDialogButton) {
+
+        closeDialogButton.addEventListener(
+            "click",
+            () => {
+
+                plotDialog.close();
+
+            }
+        );
+
+    }
+
+
+    /*
+     * Close popup by clicking
+     * outside the dialog content.
+     */
+
+    if (plotDialog) {
+
+        plotDialog.addEventListener(
+            "click",
+            event => {
+
+                if (
+                    event.target
+                    === plotDialog
+                ) {
+
+                    plotDialog.close();
+
+                }
+
+            }
+        );
+
+    }
+
+</script>
 
 </body>
 

@@ -36,6 +36,16 @@ FEATURE_INDEX_PATH = (
     / "movie_feature_index.csv"
 )
 
+POSTER_CACHE_PATH = (
+    Path(__file__).parent
+    / "data"
+    / "movie_posters.csv"
+)
+
+TMDB_IMAGE_BASE = (
+    "https://image.tmdb.org/t/p/w500"
+)
+
 
 def parse_names(value):
     """
@@ -116,6 +126,57 @@ def load_movies():
     movies["runtime"] = movies[
         "runtime"
     ].astype(int)
+
+    # ----------------------------
+    # Poster metadata
+    # ----------------------------
+
+    movies["poster_url"] = None
+
+    if POSTER_CACHE_PATH.exists():
+
+        posters = pd.read_csv(
+            POSTER_CACHE_PATH,
+            keep_default_na=False
+        )
+
+        posters["id"] = (
+            posters["id"]
+            .astype(int)
+        )
+
+        movies["id"] = (
+            movies["id"]
+            .astype(int)
+        )
+
+        movies = movies.merge(
+            posters[
+                [
+                    "id",
+                    "poster_path"
+                ]
+            ],
+            on="id",
+            how="left"
+        )
+
+        movies["poster_url"] = (
+            movies["poster_path"]
+            .apply(
+                lambda path:
+                    (
+                        TMDB_IMAGE_BASE
+                        + path
+                    )
+                    if isinstance(
+                        path,
+                        str
+                    )
+                    and path
+                    else None
+            )
+        )
 
     return movies
 
