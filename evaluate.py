@@ -30,11 +30,12 @@ import argparse
 import random
 import time
 from pathlib import Path
+import preference_model
 
 import numpy as np
 import pandas as pd
 
-from preference_model import score_movies, select_pair, set_quality_prior, train_preference_model
+from preference_model import score_movies, select_pair, set_quality_prior, train_from_ratings, train_preference_model
 from recommender import BLOCK_WEIGHTS, NUMERIC_CLIP, compute_quality, load_features, load_movies
 
 RATINGS_PATH = Path("data") / "movielens_eval_ratings.csv"
@@ -98,11 +99,19 @@ def smart_pair(pool, history, shown, model, features, feature_index):
 # ----------------------------------------------------------------------
 # Simulating one user
 # ----------------------------------------------------------------------
+def to_interest_scale(rating):
+    """MovieLens 0.5-5 stars -> the app's whole-number 1-5 scale."""
+    return min(5, max(1, int(rating + 0.5)))
 
-def simulate_user(train_ratings, test_ratings, strategy, features, feature_index):
-    """Return {checkpoint: (ndcg, pair_acc)} for one user and one strategy."""
+def simulate_user(train_ratings, test_ratings, strategy, features, feature_index, feedback="binary", weighting="gap"):
+    """Return {checkpoint: (ndcg, pair_acc)} for one user and one strategy.
+    
+    feedback="binary":  the user picks A or B (the original app).
+    feedback="ratings": the user rates both movies 1-5."""
+
     pool = list(train_ratings)
     history, shown = [], []
+    interest = {}
     model = None
     results = {}
     questions = 0
@@ -119,10 +128,20 @@ def simulate_user(train_ratings, test_ratings, strategy, features, feature_index
         for m in (a, b):
             if m not in shown:
                 shown.append(m)
+
         questions += 1
 
+        if feedback == "ratings":
+            # Simulated user rates both movies on the 1-5 scale.
+            interest[a] = to_interest_scale(train_ratings[a])
+            interest[b] = to_interest_scale(train_ratings[b])
+            winner, loser = (a, b) if interest[a] >= interest[b] else (b, a)
+            history.append({"winner_id": winner, "loser_id": loser})
+            model = train_from_ratings(interest, features, feature_index, weighting)
+
+
         # Simulated user answers from their real ratings; ties give no signal.
-        if train_ratings[a] != train_ratings[b]:
+        elif train_ratings[a] != train_ratings[b]:
             winner, loser = (a, b) if train_ratings[a] > train_ratings[b] else (b, a)
             history.append({"winner_id": winner, "loser_id": loser})
             model = train_preference_model(history, features, feature_index)
@@ -153,6 +172,16 @@ def main():
     parser.add_argument("--w-plot", type=float, default=BLOCK_WEIGHTS["plot"])
     parser.add_argument("--w-genre", type=float, default=BLOCK_WEIGHTS["genre"])
     parser.add_argument("--w-numeric", type=float, default=BLOCK_WEIGHTS["numeric"])
+    parser.add_argument("--C", type=float, default=1.0,
+                        help="logistic regression regularization strength (smaller = stronger)")
+    parser.add_argument("--w-cast", type=float, default=0.0,
+                        help="cast block weight (0 = off)")
+    parser.add_argument("--w-keywords", type=float, default=0.0,
+                        help="keyword block weight (0 = off)")
+    parser.add_argument("--feedback", choices=["binary", "ratings"], default="binary",
+                        help="binary = pick A or B; ratings = rate both movies 1-5")
+    parser.add_argument("--rating-weight", choices=["gap", "equal"], default="gap",
+                        help="ratings mode: weight pairs by rating gap or equally")
     parser.add_argument("--prior", type=float, default=0.0,
                     help="quality prior weight (0 = off)")
     parser.add_argument("--clip", type=float, default=NUMERIC_CLIP,
@@ -169,12 +198,17 @@ def main():
         print("Features: raw (no block weighting)")
     else:
         weights = {"plot": args.w_plot, "genre": args.w_genre, "numeric": args.w_numeric}
-        features, feature_index = load_features(weights=weights, equalize=True, clip=clip)
+        extra_weights = {"cast": args.w_cast, "keywords": args.w_keywords}
+        features, feature_index = load_features(weights=weights, equalize=True, clip=clip,
+                                                extra_weights=extra_weights)
         print(f"Features: block weighting, weights = {weights}")
+        print(f"Extra blocks: {extra_weights}   feature columns: {features.shape[1]}")
 
     quality = compute_quality(load_movies(), clip=clip)
     set_quality_prior(quality, args.prior)
-    print(f"Quality prior weight: {args.prior}")
+    preference_model.REG_C = args.C
+    print(f"Regularization C: {args.C}")
+    print(f"Quality prior weight: {args.prior}   feedback: {args.feedback}")
     movies = load_movies().set_index("id")
     ratings = pd.read_csv(RATINGS_PATH)
 
@@ -195,6 +229,10 @@ def main():
         rated = {int(m): float(r) for m, r in rated.items()}
 
         ids = list(rated)
+        # Each user gets their own fixed random seed, so every run uses
+        # exactly the same train/test split, whatever happened for the
+        # users before them. This makes runs directly comparable.
+        random.seed(f"{args.seed}-{user_id}")
         random.shuffle(ids)
         cut = int(len(ids) * TRAIN_FRACTION)
         train = {m: rated[m] for m in ids[:cut]}
@@ -216,7 +254,9 @@ def main():
 
         # The model, with both pair-selection strategies
         for strategy in ("smart", "random_pairs"):
-            res = simulate_user(train, test, strategy, features, feature_index)
+            random.seed(f"{args.seed}-{user_id}-{strategy}")
+            res = simulate_user(train, test, strategy, features, feature_index,
+                                args.feedback, args.rating_weight)
             for q, (ndcg, acc) in res.items():
                 rows.append((user_id, f"model ({strategy})", q, ndcg, acc))
 

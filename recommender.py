@@ -326,7 +326,7 @@ BLOCK_WEIGHTS = {
 # Cap extreme values at this many standard deviations, so a few outlier
 # movies can't dominate every user's results (e.g. LOTR's 3-4 SD runtime,
 # or The Dark Knight's 3.8 SD quality score). None = no cap.
-NUMERIC_CLIP = 2.0
+NUMERIC_CLIP = None
 
 def block_slices(num_columns):
     """
@@ -381,8 +381,65 @@ def apply_block_weights(features, weights=None, equalize=True, clip=NUMERIC_CLIP
 
     return weighted
 
+# Optional extra blocks built by prepare_cast_keywords.py.
+# 0 = off. They are appended after the main blocks, so the
+# plot | genre | numeric layout above is unchanged.
+CAST_KEYWORDS_PATH = (
+    Path(__file__).parent
+    / "data"
+    / "movie_cast_keywords.npz"
+)
 
-def load_features(weights=None, equalize=True, clip=NUMERIC_CLIP):
+EXTRA_WEIGHTS = {
+    "cast": 0.0,
+    "keywords": 0.0,
+}
+
+
+def append_extra_blocks(features, feature_index, extra_weights):
+    """
+    Add the cast and keyword blocks to the feature matrix, each
+    equalized to total variance 1 and then multiplied by its weight.
+    Blocks with weight 0 are left out entirely.
+    """
+
+    active = {
+        name: weight
+        for name, weight in extra_weights.items()
+        if weight
+    }
+
+    if not active:
+        return features
+
+    extra = np.load(CAST_KEYWORDS_PATH)
+
+    # Safety check: rows must line up with the feature index.
+    if not np.array_equal(
+        extra["ids"],
+        feature_index["id"].astype(int).to_numpy()
+    ):
+        raise ValueError(
+            "movie_cast_keywords.npz is out of date: "
+            "re-run prepare_cast_keywords.py"
+        )
+
+    blocks = [features]
+
+    for name, weight in active.items():
+
+        block = extra[name].astype(float)
+
+        total_std = np.sqrt(block.var(axis=0).sum())
+
+        if total_std > 0:
+            block = block / total_std
+
+        blocks.append(block * weight)
+
+    return np.hstack(blocks)
+
+def load_features(weights=None, equalize=True, clip=NUMERIC_CLIP, extra_weights=None):
     """
     Load the combined ML feature matrix with block weighting applied.
 
@@ -403,6 +460,12 @@ def load_features(weights=None, equalize=True, clip=NUMERIC_CLIP):
 
     feature_index = pd.read_csv(
         FEATURE_INDEX_PATH
+    )
+
+    features = append_extra_blocks(
+        features,
+        feature_index,
+        EXTRA_WEIGHTS if extra_weights is None else extra_weights
     )
 
     return features, feature_index
@@ -435,5 +498,5 @@ def compute_quality(movies, min_votes_quantile=0.5, clip=NUMERIC_CLIP):
     # every top-5 spot before the user has answered much.
     if clip is not None:
         quality = quality.clip(-clip, clip)
-        
+
     return dict(zip(movies["id"].astype(int), quality))

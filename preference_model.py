@@ -14,6 +14,10 @@ from sklearn.linear_model import (
 QUALITY = {}
 PRIOR_WEIGHT = 0.0
 
+# Regularization strength for the logistic regression.
+# Smaller C = weights pulled harder toward zero (trust the
+# prior more, fit the user's answers less). sklearn default: 1.0.
+REG_C = 1.0
 
 def set_quality_prior(
     quality_by_id,
@@ -195,6 +199,7 @@ def train_preference_model(
     )
 
     model = LogisticRegression(
+        C=REG_C,
         max_iter=1000
     )
 
@@ -206,6 +211,93 @@ def train_preference_model(
 
     return model
 
+def train_from_ratings(
+    ratings,
+    features,
+    feature_index,
+    weighting="gap"
+):
+    """
+    Train the preference model from 1-5 interest ratings.
+
+    ratings: {movie_id: rating} for every movie the user has rated.
+
+    Because every rating is on the same scale, ANY two rated movies
+    can be compared, not just the two shown together. Ten questions
+    (20 rated movies) give up to 190 training pairs instead of 10.
+
+    weighting:
+        "gap"   - a 5 vs 1 counts more than a 4 vs 3
+        "equal" - every pair counts the same
+    Pairs with equal ratings carry no preference and are skipped.
+    """
+
+    id_to_index = create_id_to_index(
+        feature_index
+    )
+
+    rated = [
+        (int(movie_id), float(rating))
+        for movie_id, rating in ratings.items()
+        if int(movie_id) in id_to_index
+    ]
+
+    training_data = []
+    labels = []
+    sample_weights = []
+
+    for i in range(len(rated)):
+
+        for j in range(i + 1, len(rated)):
+
+            id_i, rating_i = rated[i]
+            id_j, rating_j = rated[j]
+
+            gap = rating_i - rating_j
+
+            if gap == 0:
+                continue
+
+            # Orient as (preferred - less preferred).
+            if gap > 0:
+                difference = (
+                    features[id_to_index[id_i]]
+                    - features[id_to_index[id_j]]
+                )
+            else:
+                difference = (
+                    features[id_to_index[id_j]]
+                    - features[id_to_index[id_i]]
+                )
+
+            weight = (
+                abs(gap)
+                if weighting == "gap"
+                else 1.0
+            )
+
+            training_data.append(difference)
+            labels.append(1)
+            sample_weights.append(weight)
+
+            training_data.append(-difference)
+            labels.append(0)
+            sample_weights.append(weight)
+
+    if len(training_data) < 2:
+        return None
+
+    model = LogisticRegression(
+        max_iter=1000
+    )
+
+    model.fit(
+        np.array(training_data),
+        np.array(labels),
+        sample_weight=np.array(sample_weights)
+    )
+
+    return model   
 
 def score_movies(
     movie_ids,

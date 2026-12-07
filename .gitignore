@@ -16,6 +16,7 @@ instance/
 data/movie_embeddings.npy
 data/movie_features.npy
 data/movielens_eval_ratings.csv
+data/movie_cast_keywords.npz
 
 # Optional editor files
 .vscode/
